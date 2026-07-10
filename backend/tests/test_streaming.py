@@ -54,3 +54,30 @@ def test_stream_uses_model_even_without_document_context(chat_stack):
     joined_events = "".join(events)
     assert "Fake " in joined_events
     assert "hello? " in joined_events
+
+
+def test_stream_normalizes_ascii_provider_errors(chat_stack):
+    """流式问答遇到编码异常时, 应返回稳定可读的 error 事件."""
+    _document_service, chat_service = chat_stack
+
+    class BrokenModel:
+        def invoke(self, _messages):
+            return ""
+
+        def stream(self, _messages):
+            raise UnicodeEncodeError("ascii", "中文问题", 0, 2, "ordinal not in range(128)")
+
+    chat_service.provider_factory = _ProviderFactoryStub(BrokenModel())
+
+    events = list(chat_service.stream(ChatRequest(question="请总结这份文档")))
+
+    assert any("event: error" in event for event in events)
+    assert any("不支持中文" in event for event in events)
+
+
+class _ProviderFactoryStub:
+    def __init__(self, model) -> None:
+        self.model = model
+
+    def create_chat_model(self, _config):
+        return self.model

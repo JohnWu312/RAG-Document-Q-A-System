@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from app.core.errors import ProviderInvocationError
 from app.rag.providers import ProviderFactory
 from app.rag.vector_store import InMemoryVectorStore
 from app.repositories.chat_sessions import ChatSessionRepository
@@ -72,3 +73,30 @@ def test_chat_uses_initialized_provider_without_request_provider(services):
     response = chat_service.ask(ChatRequest(question="RAG means what?"))
 
     assert "RAG" in response.answer
+
+
+def test_ask_normalizes_ascii_provider_errors(services):
+    """provider 返回编码异常时, 对外应转换成稳定可读的错误."""
+    _document_service, chat_service = services
+
+    class BrokenModel:
+        def invoke(self, _messages):
+            raise UnicodeEncodeError("ascii", "中文问题", 0, 2, "ordinal not in range(128)")
+
+        def stream(self, _messages):
+            return iter(())
+
+    chat_service.provider_factory = _ProviderFactoryStub(BrokenModel())
+
+    with pytest.raises(ProviderInvocationError) as exc_info:
+        chat_service.ask(ChatRequest(question="你好，帮我总结一下"))
+
+    assert "不支持中文" in str(exc_info.value)
+
+
+class _ProviderFactoryStub:
+    def __init__(self, model) -> None:
+        self.model = model
+
+    def create_chat_model(self, _config):
+        return self.model

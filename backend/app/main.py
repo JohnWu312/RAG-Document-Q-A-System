@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import chat, config, documents, logs
@@ -23,6 +24,16 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     """创建应用实例, 方便生产环境和测试环境复用同一套装配逻辑."""
 
     app = FastAPI(title="Document Q&A Backend")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     # 数据库文件
     root_data_dir = Path(data_dir) if data_dir is not None else Path(".data")
