@@ -6,26 +6,20 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.errors import InvalidProviderConfig
-from app.rag.providers import FakeChatModel, ProviderFactory
+from app.rag.providers import ProviderFactory
 
 
-def test_fake_chat_model_returns_deterministic_answer():
-    """fake 模型应返回可预测的确定性答案."""
-    model = FakeChatModel()
+def test_provider_factory_rejects_fake_provider():
+    config = SimpleNamespace(
+        provider_type="fake",
+        model="fake-chat",
+        base_url=None,
+        extra={},
+        api_key=None,
+    )
 
-    answer = model.invoke([{"role": "user", "content": "What is RAG?"}])
-
-    assert "What is RAG?" in answer
-
-
-def test_fake_chat_model_streams_answer_chunks():
-    """fake 模型的流式接口应能产出分块内容."""
-    model = FakeChatModel()
-
-    chunks = list(model.stream([{"role": "user", "content": "stream?"}]))
-
-    assert chunks
-    assert "".join(chunks)
+    with pytest.raises(InvalidProviderConfig):
+        ProviderFactory().create_chat_model(config)
 
 
 def test_provider_factory_requires_claude_api_key():

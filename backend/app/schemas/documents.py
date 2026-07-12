@@ -35,3 +35,15 @@ class DocumentDetail(DocumentRead):
 class DocumentListResponse(BaseModel):
     """文档列表响应包装结构."""
     items: list[DocumentRead]
+
+
+class DocumentRebuildResponse(BaseModel):
+    """单文档重建结果."""
+    document_id: str
+    status: str
+
+
+class DocumentRebuildAllResponse(BaseModel):
+    """全量文档重建结果, 分别记录成功和失败文档."""
+    succeeded_document_ids: list[str] = Field(default_factory=list)
+    failed_documents: dict[str, str] = Field(default_factory=dict)

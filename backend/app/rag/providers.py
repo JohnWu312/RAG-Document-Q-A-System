@@ -1,4 +1,4 @@
-"""模型 provider 适配层, 统一屏蔽 fake 和真实模型的差异."""
+"""模型 provider 适配层, 统一封装真实聊天模型的差异."""
 
 from collections.abc import Iterable
 from typing import Protocol
@@ -23,22 +23,6 @@ class ProviderConfigProtocol(Protocol):
     base_url: str | None
     extra: dict
     api_key: str | None
-
-
-class FakeChatModel:
-    """本地假模型, 用于测试和无密钥场景."""
-
-    def invoke(self, messages: list[dict[str, str]]) -> str:
-        question = _last_user_message(messages)
-        if any("RAG" in message["content"] for message in messages):
-            return f"Fake answer about RAG for: {question}"
-        return f"Fake answer for: {question}"
-
-    def stream(self, messages: list[dict[str, str]]) -> Iterable[str]:
-        """把完整答案拆成小块, 模拟真实流式输出."""
-        answer = self.invoke(messages)
-        for word in answer.split():
-            yield word + " "
 
 
 class LangChainChatModelAdapter:
@@ -67,8 +51,6 @@ class ProviderFactory:
         self,
         config: ActiveProviderConfig | ProviderConfigProtocol,
     ) -> ChatModelProtocol:
-        if config.provider_type == "fake":
-            return FakeChatModel()
         if config.provider_type == "openai":
             return self._create_openai(config)
         if config.provider_type == "claude":
@@ -122,11 +104,3 @@ def _require_api_key(config: ProviderConfigProtocol, provider_name: str) -> str:
     if config.api_key:
         return config.api_key
     raise InvalidProviderConfig(f"{provider_name} provider requires api_key")
-
-
-def _last_user_message(messages: list[dict[str, str]]) -> str:
-    """取最近一条用户消息, 供 fake model 生成确定性回答."""
-    for message in reversed(messages):
-        if message["role"] == "user":
-            return message["content"]
-    return ""

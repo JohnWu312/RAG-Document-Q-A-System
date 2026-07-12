@@ -3,7 +3,13 @@
 from fastapi import APIRouter, Request, UploadFile
 
 from app.core.errors import DocumentNotFound
-from app.schemas.documents import DocumentDetail, DocumentListResponse, DocumentRead
+from app.schemas.documents import (
+    DocumentDetail,
+    DocumentListResponse,
+    DocumentRead,
+    DocumentRebuildAllResponse,
+    DocumentRebuildResponse,
+)
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -20,10 +26,28 @@ async def upload_document(request: Request, file: UploadFile) -> DocumentRead:
     return _service(request).upload(file.filename or "document", content)
 
 
+@router.post("/initialize-defaults", response_model=DocumentListResponse)
+def initialize_default_documents(request: Request) -> DocumentListResponse:
+    """读取仓库内置示例文档并建立当前 Embedding 的向量索引."""
+    return DocumentListResponse(items=_service(request).initialize_default_documents())
+
+
 @router.get("", response_model=DocumentListResponse)
 def list_documents(request: Request) -> DocumentListResponse:
     """返回当前未删除的文档列表."""
     return DocumentListResponse(items=_service(request).list_documents())
+
+
+@router.post("/rebuild", response_model=DocumentRebuildAllResponse)
+def rebuild_all_documents(request: Request) -> DocumentRebuildAllResponse:
+    """使用 SQLite chunks 逐文档重建全部向量."""
+    return _service(request).rebuild_all()
+
+
+@router.post("/{document_id}/rebuild", response_model=DocumentRebuildResponse)
+def rebuild_document(request: Request, document_id: str) -> DocumentRebuildResponse:
+    """使用 SQLite chunks 重建指定文档向量."""
+    return _service(request).rebuild_document(document_id)
 
 
 @router.get("/{document_id}", response_model=DocumentDetail)

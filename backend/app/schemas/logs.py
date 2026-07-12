@@ -26,3 +26,9 @@ class QALogRead(BaseModel):
 class QALogListResponse(BaseModel):
     """问答日志列表响应包装结构."""
     items: list[QALogRead]
+
+
+class QALogDetailRead(QALogRead):
+    """单条日志详情, 在摘要字段之外返回完整 trace."""
+
+    trace: dict | None = None

@@ -1,7 +1,9 @@
 """Pydantic schema 测试."""
 
+import pytest
+
 from app.schemas.chat import ChatRequest, Citation
-from app.schemas.config import ProviderConfigUpdate
+from app.schemas.config import EmbeddingConfigRead, EmbeddingConfigUpdate, ProviderConfigUpdate
 
 
 def test_chat_request_requires_question():
@@ -36,6 +38,39 @@ def test_provider_config_accepts_api_key_without_ref():
 
     assert config.provider_type == "openai"
     assert config.api_key == "sk-test"
+
+
+def test_embedding_config_requires_api_key_for_updates():
+    """Embedding 配置更新必须提供仅用于进程内存的 API key."""
+    config = EmbeddingConfigUpdate(
+        model="embedding-3",
+        base_url="https://open.bigmodel.cn/api/paas/v4/",
+        api_key="sk-test",
+    )
+
+    assert config.api_key == "sk-test"
+
+
+def test_embedding_config_update_rejects_missing_api_key():
+    """Embedding 配置更新缺少 API key 时必须失败."""
+    with pytest.raises(ValueError):
+        EmbeddingConfigUpdate(
+            model="embedding-3",
+            base_url="https://open.bigmodel.cn/api/paas/v4/",
+        )
+
+
+def test_embedding_config_read_exposes_only_configuration_status():
+    """Embedding 配置读取结果不包含 API key 明文."""
+    config = EmbeddingConfigRead(
+        model="embedding-3",
+        base_url="https://open.bigmodel.cn/api/paas/v4/",
+        api_key_configured=True,
+        verified=False,
+    )
+
+    assert config.model == "embedding-3"
+    assert not hasattr(config, "api_key")
 
 
 def test_citation_shape_is_stable():

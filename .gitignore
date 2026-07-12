@@ -1,4 +1,5 @@
 node_modules
+.pnpm-store/
 .worktrees/
 .codex
 .comet
@@ -8,5 +9,6 @@ docs/superpowers
 skills-lock.json
 backend/.venv
 backend/.data
+backend/.data/chroma/
 __pycache__/
 *.py[cod]

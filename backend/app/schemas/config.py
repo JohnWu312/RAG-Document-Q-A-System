@@ -28,3 +28,20 @@ class ActiveProviderConfig(ProviderConfigBase):
     """服务内部调用模型时使用的 active provider 配置."""
 
     api_key: str | None = None
+
+
+class EmbeddingConfigRead(BaseModel):
+    """对外返回的 Embedding 配置, 不包含 API key 明文."""
+
+    model: str
+    base_url: str
+    api_key_configured: bool = False
+    verified: bool = False
+
+
+class EmbeddingConfigUpdate(BaseModel):
+    """更新 Embedding 配置时提交的字段."""
+
+    model: str
+    base_url: str
+    api_key: str

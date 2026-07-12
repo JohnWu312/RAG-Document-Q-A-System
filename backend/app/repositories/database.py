@@ -17,10 +17,10 @@ class Database:
         # 创建目标文件目录 .data/app.db
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
-        # 连接数据库，不存在则创建空db文件
+        # 连接数据库, 不存在则创建空db文件
         connection = sqlite3.connect(self.path)
 
-        # 开启行映射，查询结果可以 `row["字段名"]` 取值，不用数字下标，方便转 JSON 返回前端
+        # 开启行映射, 查询结果可以 `row["字段名"]` 取值, 不用数字下标, 方便转 JSON 返回前端
         connection.row_factory = sqlite3.Row
 
         # 开启外键约束
@@ -100,5 +100,15 @@ class Database:
                     error TEXT,
                     FOREIGN KEY (session_id) REFERENCES chat_sessions(id)
                 );
+
+                CREATE TABLE IF NOT EXISTS embedding_configs (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    model TEXT NOT NULL,
+                    base_url TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
                 """
             )
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(qa_logs)")}
+            if "trace_json" not in columns:
+                connection.execute("ALTER TABLE qa_logs ADD COLUMN trace_json TEXT")

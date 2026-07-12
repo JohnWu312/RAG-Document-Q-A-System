@@ -32,7 +32,20 @@ class InvalidProviderConfig(ApiError):
     code = "invalid_provider_config"
 
 
+class InvalidEmbeddingConfig(ApiError):
+    """Embedding 配置缺失或无法通过连通性验证."""
+    status_code = 422
+    code = "invalid_embedding_config"
+
+
 class ProviderInvocationError(ApiError):
     """调用外部模型服务失败."""
     status_code = 502
     code = "provider_invocation_error"
+
+
+class QALogNotFound(ApiError):
+    """请求的问答日志不存在."""
+
+    status_code = 404
+    code = "qa_log_not_found"

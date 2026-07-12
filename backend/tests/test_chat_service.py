@@ -1,12 +1,12 @@
 """聊天服务层测试."""
 
+import json
 from pathlib import Path
 
 import pytest
+from conftest import FakeEmbeddingGate, FakeProviderFactory, FakeVectorStore
 
 from app.core.errors import ProviderInvocationError
-from app.rag.providers import ProviderFactory
-from app.rag.vector_store import InMemoryVectorStore
 from app.repositories.chat_sessions import ChatSessionRepository
 from app.repositories.database import Database
 from app.repositories.documents import DocumentRepository
@@ -24,16 +24,17 @@ def services(tmp_path: Path):
     """构造文档服务和聊天服务, 复用同一套临时数据库."""
     database = Database(tmp_path / "test.db")
     database.initialize()
-    vector_store = InMemoryVectorStore()
+    vector_store = FakeVectorStore()
     documents = DocumentRepository(database)
-    document_service = DocumentService(documents, vector_store)
+    document_service = DocumentService(documents, vector_store, FakeEmbeddingGate())
     config_service = ConfigService(ProviderConfigRepository(database))
+    config_service.provider_configs.save_active("local", "test-chat", None, {})
     chat_service = ChatService(
         vector_store=vector_store,
         sessions=ChatSessionRepository(database),
         logs=QALogRepository(database),
         config_service=config_service,
-        provider_factory=ProviderFactory(),
+        provider_factory=FakeProviderFactory(),
     )
     return document_service, chat_service
 
@@ -67,7 +68,11 @@ def test_chat_uses_initialized_provider_without_request_provider(services):
     document_service, chat_service = services
     document_service.upload("guide.md", b"RAG means retrieval augmented generation.")
     chat_service.config_service.update_provider_config(
-        ProviderConfigUpdate(provider_type="fake", model="fake-chat")
+        ProviderConfigUpdate(
+            provider_type="local",
+            model="test-chat",
+            base_url="http://127.0.0.1:11434",
+        )
     )
 
     response = chat_service.ask(ChatRequest(question="RAG means what?"))
@@ -89,9 +94,88 @@ def test_ask_normalizes_ascii_provider_errors(services):
     chat_service.provider_factory = _ProviderFactoryStub(BrokenModel())
 
     with pytest.raises(ProviderInvocationError) as exc_info:
-        chat_service.ask(ChatRequest(question="你好，帮我总结一下"))
+        chat_service.ask(ChatRequest(question="你好, 帮我总结一下"))
 
     assert "不支持中文" in str(exc_info.value)
+
+
+def test_ask_persists_full_trace_with_exact_model_messages(services):
+    """普通问答成功时应持久化完整检索内容和模型实际输入输出."""
+    document_service, chat_service = services
+    content = "RAG trace content " + ("x" * 240) + " full-body-tail"
+    document_service.upload("trace.md", content.encode())
+
+    class RecordingModel:
+        messages = None
+
+        def invoke(self, messages):
+            self.messages = messages
+            return "trace answer"
+
+        def stream(self, _messages):
+            return iter(())
+
+    model = RecordingModel()
+    chat_service.provider_factory = _ProviderFactoryStub(model)
+
+    response = chat_service.ask(ChatRequest(question="trace question"))
+    log = chat_service.logs.get_log(response.log_id)
+
+    assert log.trace["retrieval_query"] == "trace question"
+    assert log.trace["retrieved_chunks"][0]["content"] == content
+    assert set(log.trace["retrieved_chunks"][0]) == {
+        "chunk_id",
+        "document_id",
+        "filename",
+        "content",
+        "score",
+    }
+    assert log.trace["messages"] == model.messages
+    assert log.trace["model_output"] == "trace answer"
+    assert log.trace["provider"] == {"type": "local", "model": "test-chat"}
+    assert log.trace["latency_ms"] >= 0
+    assert log.trace["error"] is None
+
+
+def test_ask_persists_provider_failure_without_api_key(services):
+    """普通问答失败时应保存可审计 trace, 且日志和异常都不得泄露 API Key."""
+    _document_service, chat_service = services
+    secret = "sk-active-secret"
+    chat_service.config_service.update_provider_config(
+        ProviderConfigUpdate(
+            provider_type="openai",
+            model="secret-model",
+            api_key=secret,
+        )
+    )
+
+    class BrokenModel:
+        messages = None
+
+        def invoke(self, messages):
+            self.messages = messages
+            raise RuntimeError(f"provider rejected API key {secret}")
+
+        def stream(self, _messages):
+            return iter(())
+
+    model = BrokenModel()
+    chat_service.provider_factory = _ProviderFactoryStub(model)
+
+    with pytest.raises(ProviderInvocationError) as exc_info:
+        chat_service.ask(ChatRequest(question="secret failure"))
+
+    summary = chat_service.logs.list_logs()[0]
+    log = chat_service.logs.get_log(summary.id)
+    serialized_trace = json.dumps(log.trace)
+    assert secret not in str(exc_info.value)
+    assert secret not in summary.error
+    assert secret not in serialized_trace
+    assert log.trace["error"] == "模型调用失败"
+    assert "provider rejected" not in log.trace["error"]
+    assert log.trace["messages"] == model.messages
+    assert log.trace["model_output"] is None
+    assert log.trace["provider"] == {"type": "openai", "model": "secret-model"}
 
 
 class _ProviderFactoryStub:
