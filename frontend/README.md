@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Frontend
 
-## Getting Started
+RAG Chatbot 的 Next.js 前端，提供模型设置、文档管理、SSE 流式聊天和 QA trace 查看。
 
-First, run the development server:
+## 启动
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+先启动后端，再在仓库根目录执行：
+
+```powershell
+pnpm.cmd --dir frontend install --frozen-lockfile
+pnpm.cmd --dir frontend dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+浏览器打开 `http://localhost:3000`。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+如后端不在默认地址，新建 `frontend/.env.local`：
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```dotenv
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
+```
 
-## Learn More
+## 验证
 
-To learn more about Next.js, take a look at the following resources:
+```powershell
+pnpm.cmd --dir frontend test
+pnpm.cmd --dir frontend lint
+pnpm.cmd --dir frontend build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 相关文档
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [项目使用说明](../README.md)
+- [技术架构](../docs/technical-architecture.md)
+- [后端接口文档](../docs/backend-api.md)
