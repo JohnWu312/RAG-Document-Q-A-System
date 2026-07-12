@@ -1,22 +1,13 @@
+import { Alert, Empty, Spin } from "antd";
+
 export function LoadingBlock({ label = "正在加载" }: { label?: string }) {
-  return <div className="feedback feedback-muted">{label}</div>;
+  return <Spin description={label}><div style={{ minHeight: 80 }} /></Spin>;
 }
 
 export function ErrorBlock({ message }: { message: string }) {
-  return <div className="feedback feedback-error">{message}</div>;
+  return <Alert type="error" showIcon message={message} />;
 }
 
-export function EmptyState({
-  title,
-  description,
-}: {
-  title: string;
-  description?: string;
-}) {
-  return (
-    <div className="empty-state">
-      <h2>{title}</h2>
-      {description ? <p>{description}</p> : null}
-    </div>
-  );
+export function EmptyState({ title, description }: { title: string; description?: string }) {
+  return <Empty description={description ? `${title}：${description}` : title} />;
 }

@@ -1,23 +1,19 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
-import type {
-  ProviderConfigRead,
-  ProviderConfigUpdate,
-  ProviderType,
-} from "../types/api";
+import { Badge, Button, Form, Input, Select, Space } from "antd";
+import { useMemo, useState } from "react";
+import type { ProviderConfigRead, ProviderConfigUpdate, ProviderType } from "../types/api";
 
-const providerOptions: { value: ProviderType; label: string }[] = [
-  { value: "fake", label: "Fake" },
+const providerOptions = [
   { value: "openai", label: "OpenAI" },
   { value: "claude", label: "Claude" },
   { value: "ollama", label: "Ollama" },
-  { value: "local", label: "Local" },
-];
+  { value: "local", label: "本地兼容服务" },
+] satisfies { value: ProviderType; label: string }[];
 
 const defaultConfig: ProviderConfigRead = {
-  provider_type: "fake",
-  model: "fake-model",
+  provider_type: "openai",
+  model: "gpt-5.4-mini",
   base_url: null,
   extra: {},
   api_key_configured: false,
@@ -26,115 +22,67 @@ const defaultConfig: ProviderConfigRead = {
 export function ProviderConfigForm({
   initialConfig,
   onSubmit,
+  disabled = false,
 }: {
   initialConfig?: ProviderConfigRead | null;
   onSubmit: (update: ProviderConfigUpdate) => Promise<unknown> | unknown;
+  disabled?: boolean;
 }) {
   const config = initialConfig ?? defaultConfig;
-  const [providerType, setProviderType] = useState<ProviderType>(
-    config.provider_type,
-  );
-  const [model, setModel] = useState(config.model);
-  const [baseUrl, setBaseUrl] = useState(config.base_url ?? "");
-  const [apiKey, setApiKey] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [form] = Form.useForm<ProviderConfigUpdate>();
   const [submitting, setSubmitting] = useState(false);
+  const providerType = Form.useWatch("provider_type", form) ?? config.provider_type;
+  const cloudProvider = providerType === "openai" || providerType === "claude";
+  const localProvider = providerType === "ollama" || providerType === "local";
+  const apiKeyLabel = useMemo(() => `${providerType === "claude" ? "Claude" : "问答"} API Key`, [providerType]);
 
-  const apiKeyRequired = useMemo(
-    () =>
-      (providerType === "openai" || providerType === "claude") &&
-      (!config.api_key_configured || providerType !== config.provider_type),
-    [providerType, config.api_key_configured, config.provider_type],
-  );
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-
-    if (!model.trim()) {
-      setError("模型名称不能为空");
-      return;
-    }
-
-    if (apiKeyRequired && !apiKey.trim()) {
-      setError("OpenAI 和 Claude 需要 API key");
-      return;
-    }
-
-    const update: ProviderConfigUpdate = {
-      provider_type: providerType,
-      model: model.trim(),
-      base_url: baseUrl.trim() ? baseUrl.trim() : null,
-      api_key: apiKey.trim() ? apiKey.trim() : null,
-      extra: {},
-    };
-
+  async function handleFinish(values: ProviderConfigUpdate) {
     setSubmitting(true);
-
     try {
-      await onSubmit(update);
-      setApiKey("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "保存模型配置失败");
+      await onSubmit({
+        ...values,
+        model: values.model.trim(),
+        base_url: values.base_url?.trim() || null,
+        api_key: values.api_key?.trim() || null,
+        extra: {},
+      });
+      form.setFieldValue("api_key", "");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <form className="config-form" onSubmit={handleSubmit}>
-      <div className="form-grid">
-        <label>
-          <span>模型厂商</span>
-          <select
-            value={providerType}
-            onChange={(event) => setProviderType(event.target.value as ProviderType)}
-          >
-            {providerOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          <span>模型名称</span>
-          <input
-            value={model}
-            onChange={(event) => setModel(event.target.value)}
-            placeholder="gpt-4o-mini"
-          />
-        </label>
-
-        <label>
-          <span>Base URL</span>
-          <input
-            value={baseUrl}
-            onChange={(event) => setBaseUrl(event.target.value)}
-            placeholder="http://127.0.0.1:11434"
-          />
-        </label>
-
-        <label>
-          <span>API key</span>
-          <input
-            aria-label="API key"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-            placeholder={config.api_key_configured ? "已配置, 留空则不更新" : "仅提交给后端"}
-            type="password"
-          />
-        </label>
-      </div>
-
-      {error ? <p className="form-error">{error}</p> : null}
-
-      <div className="form-actions">
-        <button className="primary-button" disabled={submitting} type="submit">
-          {submitting ? "保存中" : "保存配置"}
-        </button>
-      </div>
-    </form>
+    <Form<ProviderConfigUpdate>
+      form={form}
+      layout="vertical"
+      initialValues={{ provider_type: config.provider_type, model: config.model, base_url: config.base_url ?? "", api_key: "" }}
+      onFinish={handleFinish}
+      disabled={disabled || submitting}
+    >
+      <Space style={{ marginBottom: 16 }}>
+        <Badge
+          status={!cloudProvider || config.api_key_configured ? "success" : "warning"}
+          text={cloudProvider ? (config.api_key_configured ? "API Key 已配置" : "API Key 未配置") : "无需 API Key"}
+        />
+      </Space>
+      <Form.Item label="模型厂商" name="provider_type" rules={[{ required: true }]}>
+        <Select options={providerOptions} />
+      </Form.Item>
+      <Form.Item label="问答模型名称" name="model" rules={[{ required: true, whitespace: true, message: "请填写模型名称" }]}>
+        <Input placeholder="gpt-5.4-mini" />
+      </Form.Item>
+      <Form.Item label="问答 Base URL" name="base_url" rules={localProvider ? [{ required: true, whitespace: true, message: "本地服务需要 Base URL" }] : []}>
+        <Input placeholder="http://127.0.0.1:11434" />
+      </Form.Item>
+      {cloudProvider ? (
+        <Form.Item label={apiKeyLabel} name="api_key" rules={[{ required: true, whitespace: true, message: "请填写 API Key" }]}>
+          <Input.Password autoComplete="new-password" />
+        </Form.Item>
+      ) : null}
+      <Button type="primary" htmlType="submit" loading={submitting} block>
+        保存问答模型
+      </Button>
+    </Form>
   );
 }

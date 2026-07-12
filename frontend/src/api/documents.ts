@@ -3,6 +3,7 @@ import type {
   DeleteDocumentResponse,
   DocumentListResponse,
   DocumentRead,
+  DocumentRebuildAllResponse,
 } from "../types/api";
 
 export function listDocuments(): Promise<DocumentListResponse> {
@@ -20,5 +21,11 @@ export function deleteDocument(
 ): Promise<DeleteDocumentResponse> {
   return requestJson<DeleteDocumentResponse>(`/api/documents/${documentId}`, {
     method: "DELETE",
+  });
+}
+
+export function rebuildAllDocuments(): Promise<DocumentRebuildAllResponse> {
+  return requestJson<DocumentRebuildAllResponse>("/api/documents/rebuild", {
+    method: "POST",
   });
 }

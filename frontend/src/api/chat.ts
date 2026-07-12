@@ -17,6 +17,14 @@ export async function streamQuestion(
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let terminalEventReceived = false;
+
+  const emitEvent = (event: SseEvent) => {
+    if (event.event === "done" || event.event === "error") {
+      terminalEventReceived = true;
+    }
+    onEvent(event);
+  };
 
   while (true) {
     const { done, value } = await reader.read();
@@ -35,7 +43,7 @@ export async function streamQuestion(
     buffer = buffer.slice(lastBoundary);
 
     for (const event of parseSseEvents(completeText)) {
-      onEvent(event);
+      emitEvent(event);
     }
   }
 
@@ -43,8 +51,12 @@ export async function streamQuestion(
 
   if (buffer.trim().length > 0) {
     for (const event of parseSseEvents(buffer)) {
-      onEvent(event);
+      emitEvent(event);
     }
+  }
+
+  if (!terminalEventReceived) {
+    throw new Error("流式响应意外结束：未收到 done 或 error 事件");
   }
 }
 

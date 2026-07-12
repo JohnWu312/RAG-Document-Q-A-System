@@ -1,14 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getProviderConfig, updateProviderConfig } from "../api/config";
-import type { ProviderConfigRead, ProviderConfigUpdate } from "../types/api";
+import type {
+  ProviderConfigRead,
+  ProviderConfigUpdate,
+  ProviderType,
+} from "../types/api";
+
+const supportedProviderTypes = new Set<ProviderType>([
+  "openai",
+  "claude",
+  "ollama",
+  "local",
+]);
 
 export interface ProviderState {
   config: ProviderConfigRead | null;
   loading: boolean;
   error: string | null;
-  confirmedThisSession: boolean;
+  ready: boolean;
+  readinessReason: string;
   setupRequired: boolean;
 }
 
@@ -16,11 +28,6 @@ export function useProviderConfig() {
   const [config, setConfig] = useState<ProviderConfigRead | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [confirmedThisSession, setConfirmedThisSession] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.sessionStorage.getItem("provider-config-confirmed") === "true",
-  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -29,7 +36,7 @@ export function useProviderConfig() {
     try {
       setConfig(await getProviderConfig());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "读取模型配置失败");
+      setError(err instanceof Error ? err.message : "读取问答模型配置失败");
     } finally {
       setLoading(false);
     }
@@ -38,49 +45,34 @@ export function useProviderConfig() {
   useEffect(() => {
     let active = true;
 
-    async function loadInitial() {
-      try {
-        const initialConfig = await getProviderConfig();
-
+    void getProviderConfig()
+      .then((initialConfig) => {
         if (active) {
           setConfig(initialConfig);
         }
-      } catch (err) {
+      })
+      .catch((err: unknown) => {
         if (active) {
-          setError(err instanceof Error ? err.message : "读取模型配置失败");
+          setError(err instanceof Error ? err.message : "读取问答模型配置失败");
         }
-      } finally {
+      })
+      .finally(() => {
         if (active) {
           setLoading(false);
         }
-      }
-    }
-
-    void loadInitial();
+      });
 
     return () => {
       active = false;
     };
   }, []);
 
-  const setupRequired = useMemo(() => {
-    if (!config) {
-      return true;
-    }
-
-    const keyRequired =
-      (config.provider_type === "openai" || config.provider_type === "claude") &&
-      !config.api_key_configured;
-
-    return !confirmedThisSession || keyRequired;
-  }, [config, confirmedThisSession]);
+  const readiness = getProviderReadiness(config);
 
   const saveConfig = useCallback(async (update: ProviderConfigUpdate) => {
     setError(null);
     const saved = await updateProviderConfig(update);
     setConfig(saved);
-    window.sessionStorage.setItem("provider-config-confirmed", "true");
-    setConfirmedThisSession(true);
     return saved;
   }, []);
 
@@ -89,10 +81,54 @@ export function useProviderConfig() {
       config,
       loading,
       error,
-      confirmedThisSession,
-      setupRequired,
+      ready: readiness.ready,
+      readinessReason: readiness.reason,
+      setupRequired: !readiness.ready,
     } satisfies ProviderState,
     load,
     saveConfig,
   };
+}
+
+function getProviderReadiness(config: ProviderConfigRead | null): {
+  ready: boolean;
+  reason: string;
+} {
+  if (!config) {
+    return { ready: false, reason: "尚未读取到可用的问答模型配置。" };
+  }
+
+  if (!supportedProviderTypes.has(config.provider_type)) {
+    return {
+      ready: false,
+      reason: "当前问答模型厂商不受支持，请前往模型设置重新选择。",
+    };
+  }
+
+  if (!config.model.trim()) {
+    return { ready: false, reason: "问答模型名称不能为空，请前往模型设置完成配置。" };
+  }
+
+  if (
+    (config.provider_type === "openai" || config.provider_type === "claude") &&
+    !config.api_key_configured
+  ) {
+    const providerName = config.provider_type === "openai" ? "OpenAI" : "Claude";
+    return {
+      ready: false,
+      reason: `当前 ${providerName} 问答模型尚未配置 API Key，请前往模型设置完成配置。`,
+    };
+  }
+
+  if (
+    (config.provider_type === "ollama" || config.provider_type === "local") &&
+    !config.base_url?.trim()
+  ) {
+    return {
+      ready: false,
+      reason: "Ollama / 本地问答模型需要填写模型名称和 Base URL。",
+    };
+  }
+
+  return { ready: true, reason: "问答模型已就绪。" };
 }

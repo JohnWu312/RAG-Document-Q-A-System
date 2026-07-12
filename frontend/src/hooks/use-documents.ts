@@ -4,15 +4,19 @@ import { useCallback, useEffect, useState } from "react";
 import {
   deleteDocument,
   listDocuments,
+  rebuildAllDocuments,
   uploadDocument,
 } from "../api/documents";
-import type { DocumentRead } from "../types/api";
+import type { DocumentRead, DocumentRebuildAllResponse } from "../types/api";
 
 export function useDocuments() {
   const [documents, setDocuments] = useState<DocumentRead[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [rebuilding, setRebuilding] = useState(false);
+  const [rebuildResult, setRebuildResult] =
+    useState<DocumentRebuildAllResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -32,25 +36,22 @@ export function useDocuments() {
   useEffect(() => {
     let active = true;
 
-    async function loadInitial() {
-      try {
-        const response = await listDocuments();
-
+    void listDocuments()
+      .then((response) => {
         if (active) {
           setDocuments(response.items);
         }
-      } catch (err) {
+      })
+      .catch((err: unknown) => {
         if (active) {
           setError(err instanceof Error ? err.message : "读取文档列表失败");
         }
-      } finally {
+      })
+      .finally(() => {
         if (active) {
           setLoading(false);
         }
-      }
-    }
-
-    void loadInitial();
+      });
 
     return () => {
       active = false;
@@ -92,14 +93,34 @@ export function useDocuments() {
     }
   }, []);
 
+  const rebuildAll = useCallback(async () => {
+    setRebuilding(true);
+    setRebuildResult(null);
+    setError(null);
+
+    try {
+      const result = await rebuildAllDocuments();
+      setRebuildResult(result);
+      return result;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "重建文档索引失败";
+      setError(message);
+    } finally {
+      setRebuilding(false);
+    }
+  }, []);
+
   return {
     documents,
     loading,
     submitting,
     deletingId,
+    rebuilding,
+    rebuildResult,
     error,
     load,
     upload,
     remove,
+    rebuildAll,
   };
 }

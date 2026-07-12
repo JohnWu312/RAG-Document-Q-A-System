@@ -21,7 +21,7 @@ export type ChatAction =
   | { type: "start"; question: string }
   | { type: "delta"; content: string }
   | { type: "done"; sessionId: string; logId: string | null }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string; logId: string | null };
 
 export const initialChatState: ChatState = {
   messages: [],
@@ -46,6 +46,7 @@ export function chatReducer(
         ],
         streaming: true,
         error: null,
+        logId: null,
       };
     case "delta":
       return {
@@ -64,6 +65,7 @@ export function chatReducer(
         ...state,
         streaming: false,
         error: action.message,
+        logId: action.logId,
       };
   }
 }
@@ -111,6 +113,10 @@ export function useChatStream() {
               dispatch({
                 type: "error",
                 message: String(event.data.message ?? "流式问答失败"),
+                logId:
+                  typeof event.data.log_id === "string"
+                    ? event.data.log_id
+                    : null,
               });
             }
           },
@@ -119,6 +125,7 @@ export function useChatStream() {
         dispatch({
           type: "error",
           message: err instanceof Error ? err.message : "流式问答失败",
+          logId: null,
         });
       }
     },

@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, KeyboardEvent, useState } from "react";
+import { Button, Input, Space, Typography } from "antd";
+import { useState } from "react";
 
 export function ChatComposer({
   disabled,
@@ -15,56 +16,33 @@ export function ChatComposer({
 }) {
   const [question, setQuestion] = useState("");
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (!question.trim()) {
-      return;
-    }
-
-    await onSubmit(question);
-    setQuestion("");
-  }
-
-  async function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key !== "Enter" || event.shiftKey) {
-      return;
-    }
-
-    event.preventDefault();
-
-    if (!question.trim() || disabled || streaming) {
-      return;
-    }
-
-    await onSubmit(question);
+  async function sendQuestion() {
+    if (!question.trim() || disabled || streaming) return;
+    await onSubmit(question.trim());
     setQuestion("");
   }
 
   return (
-    <form className="chat-composer" onSubmit={handleSubmit}>
-      <label className="composer-field">
-        <textarea
-          aria-label="问题"
-          disabled={disabled || streaming}
-          onChange={(event) => setQuestion(event.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="输入问题"
-          rows={3}
-          value={question}
-        />
-      </label>
-
-      <div className="composer-footer">
-        <span>{statusText}</span>
-        <button
-          className="send-button"
-          disabled={disabled || streaming || !question.trim()}
-          type="submit"
-        >
+    <div className="chat-composer">
+      <Input.TextArea
+        aria-label="问题"
+        autoSize={{ minRows: 3, maxRows: 6 }}
+        disabled={disabled || streaming}
+        value={question}
+        onChange={(event) => setQuestion(event.target.value)}
+        onPressEnter={(event) => {
+          if (event.shiftKey) return;
+          event.preventDefault();
+          void sendQuestion();
+        }}
+        placeholder="输入问题，Enter 发送，Shift + Enter 换行"
+      />
+      <Space style={{ display: "flex", justifyContent: "space-between", marginTop: 12 }} align="center">
+        <Typography.Text type="secondary">{statusText}</Typography.Text>
+        <Button type="primary" loading={streaming} disabled={disabled || !question.trim()} onClick={() => void sendQuestion()}>
           {streaming ? "生成中" : "发送"}
-        </button>
-      </div>
-    </form>
+        </Button>
+      </Space>
+    </div>
   );
 }
