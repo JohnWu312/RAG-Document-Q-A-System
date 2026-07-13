@@ -16,7 +16,7 @@ export function UploadPanel({
   const [error, setError] = useState<string | null>(null);
 
   const uploadProps: UploadProps = {
-    accept: ".txt,.md,.markdown,text/plain,text/markdown",
+    accept: ".txt,.md,.markdown,.pdf,.docx,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     maxCount: 1,
     disabled: disabled || submitting,
     beforeUpload: async (file) => {

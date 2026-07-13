@@ -69,7 +69,7 @@ export function DocumentManagerModal({
           <Empty description="还没有文档。配置并验证 Embedding 后即可上传。" />
         ) : null}
         {documents.length > 0 ? <DocumentTable documents={documents} deletingId={deletingId} onDelete={onDelete} /> : null}
-        <Typography.Text type="secondary">支持 .txt、.md 和 .markdown 文件。</Typography.Text>
+        <Typography.Text type="secondary">支持 .txt、.md、.pdf 和 .docx 文件；扫描版 PDF 需先完成 OCR。</Typography.Text>
       </Space>
     </Modal>
   );

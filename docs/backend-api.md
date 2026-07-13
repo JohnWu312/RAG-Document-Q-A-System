@@ -285,7 +285,8 @@ Ollama 请求示例：
 
 - Content-Type：`multipart/form-data`
 - 表单字段：`file`
-- 支持扩展名：`.txt`、`.md`
+- 支持扩展名：`.txt`、`.md`、`.pdf`、`.docx`
+- PDF 会提取可搜索文本并按页写入来源信息；扫描件需先经 OCR。`.docx` 会提取段落和表格文本；旧版二进制 `.doc` 暂不支持。
 - 内容：必须为非空 UTF-8 文本
 - 前置条件：Embedding 在当前进程中已验证
 

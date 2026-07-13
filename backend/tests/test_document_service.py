@@ -1,10 +1,12 @@
 """文档服务层测试."""
 
+from io import BytesIO
 from pathlib import Path
 from threading import Event, Thread
 
 import pytest
 from conftest import FakeEmbeddingGate, FakeVectorStore
+from docx import Document as WordDocument
 
 from app.core.errors import (
     DocumentNotFound,
@@ -36,6 +38,19 @@ def test_upload_markdown_creates_document_and_chunks(document_service):
     assert document_service.list_documents()[0].id == doc.id
 
 
+def test_upload_docx_indexes_extracted_text(document_service):
+    """Word 段落文本应进入分块并交给向量存储建立索引."""
+    word_document = WordDocument()
+    word_document.add_paragraph("DOCX retrieval content")
+    content = BytesIO()
+    word_document.save(content)
+
+    document = document_service.upload("guide.docx", content.getvalue())
+
+    assert document.format == "docx"
+    assert [chunk.content for chunk in document_service.vector_store.chunks] == ["DOCX retrieval content"]
+
+
 def test_initialize_default_documents_reads_files_and_reuses_matching_documents(tmp_path):
     """默认示例应从文件读取, 重复初始化时复用已有文档."""
     default_documents_dir = tmp_path / "example"
@@ -63,8 +78,8 @@ def test_initialize_default_documents_reads_files_and_reuses_matching_documents(
     assert all(service.get_document(document.id).chunks for document in repeated)
 
 
-def test_upload_rejects_pdf(document_service):
-    """不支持的 PDF 文件应被拒绝."""
+def test_upload_rejects_invalid_pdf(document_service):
+    """损坏的 PDF 文件应在写入任何索引前被拒绝."""
     with pytest.raises(InvalidDocumentFormat):
         document_service.upload("guide.pdf", b"%PDF")
 

@@ -64,7 +64,7 @@ def test_upload_rejects_unsupported_file(tmp_path):
 
     response = client.post(
         "/api/documents",
-        files={"file": ("guide.pdf", b"%PDF", "application/pdf")},
+        files={"file": ("guide.xlsx", b"not an Excel workbook", "application/vnd.ms-excel")},
     )
 
     assert response.status_code == 400
