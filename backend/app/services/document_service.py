@@ -35,7 +35,7 @@ class VerifiedEmbeddingGate(Protocol):
 class DocumentService:
     """把文档管理相关的业务流程收敛在一处."""
 
-    supported_formats: ClassVar[set[str]] = {"txt", "md"}
+    supported_formats: ClassVar[set[str]] = {"txt", "md", "pdf", "docx"}
     default_document_filenames: ClassVar[tuple[str, str]] = (
         "小米Mimo CodingPlan.md",
     )
@@ -92,7 +92,7 @@ class DocumentService:
         # 校验文档
         document_format = self._format_from_filename(filename)
         if document_format not in self.supported_formats:
-            raise InvalidDocumentFormat("Only TXT and Markdown documents are supported")
+            raise InvalidDocumentFormat("Only TXT, Markdown, PDF, and DOCX documents are supported")
         if not content.strip():
             raise InvalidDocumentFormat("Document content must not be empty")
 
