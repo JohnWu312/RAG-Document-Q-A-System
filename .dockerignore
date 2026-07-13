@@ -1,0 +1,13 @@
+.git
+.agents
+.codex
+.venv
+**/.venv
+**/__pycache__
+**/*.py[cod]
+backend/.data
+frontend/.next
+frontend/node_modules
+frontend/.env.local
+.env
+*.log

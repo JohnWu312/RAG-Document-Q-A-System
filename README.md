@@ -62,6 +62,46 @@ NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
 ```
 
 修改环境变量后需要重启前端开发服务器。
+## Docker 部署
+
+确保已安装 Docker Desktop 并启动 Docker Engine，然后在仓库根目录执行：
+
+```powershell
+docker compose up --build -d
+```
+
+启动完成后访问：
+
+- 前端：`http://localhost:3000`
+- 后端健康检查：`http://localhost:8000/api/health`
+- 后端 Swagger UI：`http://localhost:8000/docs`
+
+前端运行在浏览器中，因此 `NEXT_PUBLIC_API_BASE_URL` 必须是浏览器可访问的后端地址。默认值为 `http://localhost:8000`。部署到远程服务器或使用反向代理时，在启动前设置该变量并重新构建前端镜像：
+
+```powershell
+$env:NEXT_PUBLIC_API_BASE_URL="https://api.example.com"
+docker compose up --build -d
+```
+
+
+容器化运行的数据保存在 Docker 命名卷 `backend-data` 中，包括 SQLite 数据库与 Chroma 向量索引。查看服务状态与日志：
+
+```powershell
+docker compose ps
+docker compose logs -f
+```
+
+停止服务但保留数据：
+
+```powershell
+docker compose down
+```
+
+若要连同全部本地数据一起删除，请确认无需保留历史记录后执行：
+
+```powershell
+docker compose down --volumes
+```
 
 ## 首次使用
 
